@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Visit Planner | OutletOps</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body class="workspace">
+
+    <aside class="sidebar">
+
+        <div class="sidebar-brand">OutletOps</div>
+        <div class="sidebar-caption">BDM WORKSPACE</div>
+
+        <nav>
+            <a href="{{ url_for('dashboard') }}" class="nav-link">
+                Dashboard
+            </a>
+
+            <a href="{{ url_for('outlet_directory') }}" class="nav-link">
+                Outlet directory
+            </a>
+
+            <a href="{{ url_for('visit_planner') }}" class="nav-link active">
+                Visit planner
+            </a>
+            <a href="{{ url_for('visit_history') }}" class="nav-link">
+                Visit history
+            </a>
+
+
+            <a href="{{ url_for('home') }}" class="nav-link">
+                Switch profile
+            </a>
+        </nav>
+
+        <div class="sidebar-profile">
+            <strong>{{ bdm['Name'] }}</strong>
+            <small>{{ bdm['Territory'] }}</small>
+        </div>
+
+    </aside>
+
+    <main class="workspace-main">
+
+        <div class="page-header">
+
+            <div>
+                <h1>Visit planner</h1>
+                <p class="text-secondary">
+                    Schedule and manage your outlet visits.
+                </p>
+            </div>
+
+            <span class="period-label">{{ bdm['Territory'] }}</span>
+
+        </div>
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+
+            <div class="alert alert-{{ category }}">
+                {{ message }}
+            </div>
+
+        {% endfor %}
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-4">
+                <div class="metric-card">
+                    <div class="metric-label">Today's planned visits</div>
+                    <div class="metric-value">{{ today_plans }}</div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="metric-card">
+                    <div class="metric-label">Pending visits</div>
+                    <div class="metric-value text-warning">{{ pending_plans }}</div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="metric-card">
+                    <div class="metric-label">Completed visits</div>
+                    <div class="metric-value text-success">{{ completed_plans }}</div>
+                </div>
+            </div>
+
+        </div>
+
+        <section class="content-card mb-4">
+
+            <h4>Schedule a visit</h4>
+
+            <form method="POST" class="row g-3 mt-2">
+
+                <div class="col-md-7">
+
+                    <label for="outlet_code" class="form-label">
+                        Select outlet
+                    </label>
+
+                    <select id="outlet_code"
+                            name="outlet_code"
+                            class="form-select"
+                            required>
+
+                        <option value="">Choose an assigned outlet</option>
+
+                        {% for outlet in assigned %}
+
+                        <option value="{{ outlet['Outlet Code'] }}"
+                                {% if selected_outlet == outlet['Outlet Code'] %}
+                                selected
+                                {% endif %}>
+
+                            {{ outlet['Outlet Name'] }}
+                            — {{ outlet['Outlet Code'] }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-5">
+
+                    <label for="planned_date" class="form-label">
+                        Visit date
+                    </label>
+
+                    <input type="date"
+                           id="planned_date"
+                           name="planned_date"
+                           min="{{ today }}"
+                           value="{{ today }}"
+                           class="form-control"
+                           required>
+
+                </div>
+
+                <div class="col-12">
+                    <button class="btn btn-primary" type="submit">
+                        Schedule visit
+                    </button>
+                </div>
+
+            </form>
+
+        </section>
+
+        <section class="content-card">
+
+            <h4>My scheduled visits</h4>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mt-3">
+
+                    <thead>
+                        <tr>
+                            <th>Visit ID</th>
+                            <th>Outlet</th>
+                            <th>Date</th>
+                            <th>Status</th>
+<th>Action / location evidence</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for plan in plans %}
+
+                        <tr>
+
+                            <td>APP-{{ "%05d"|format(plan['visit_id']) }}</td>
+
+                            <td>
+                                <a href="{{ url_for('outlet_details', outlet_code=plan['outlet_code']) }}"
+                                   class="fw-semibold text-decoration-none">
+                                    {{ plan['outlet_name'] }}
+                                </a>
+                            </td>
+
+                            <td>{{ plan['planned_date'] }}</td>
+
+                            <td>
+
+                                {% if plan['status'] == 'completed' %}
+
+                                    <span class="badge text-bg-success">
+                                        Completed
+                                    </span>
+
+                                {% elif plan['status'] == 'in_progress' %}
+
+                                    <span class="badge text-bg-primary">
+                                        In progress
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge text-bg-secondary">
+                                        {{ plan['status'] | title }}
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+
+                                {% if plan['status'] == 'planned' %}
+
+                                    {% if plan['planned_date'] <= today %}
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-primary btn-sm start-visit"
+                                        data-checkin-url="{{ url_for('check_in', visit_id=plan['visit_id']) }}">
+                                        Start visit
+                                    </button>
+
+                                    {% else %}
+
+                                    <span class="text-secondary small">
+                                        Scheduled for later
+                                    </span>
+
+                                    {% endif %}
+
+                                {% elif plan['status'] in ['in_progress', 'completed'] %}
+
+    {% if plan['status'] == 'in_progress' %}
+
+    <a href="{{ url_for('visit_workspace', visit_id=plan['visit_id']) }}"
+       class="btn btn-primary btn-sm mb-2">
+        Continue visit
+    </a>
+
+    {% endif %}
+
+                                    <div class="small fw-semibold">
+                                        {{ plan['checkin_location_status'] or 'Location unavailable' }}
+                                    </div>
+
+                                    {% if plan['checkin_distance'] is not none %}
+
+                                    <div class="small text-secondary">
+                                        Distance: {{ plan['checkin_distance'] }} m
+                                    </div>
+
+                                    {% endif %}
+
+                                    {% if plan['checkin_accuracy'] is not none %}
+
+                                    <div class="small text-secondary">
+                                        Accuracy: {{ plan['checkin_accuracy'] }} m
+                                    </div>
+
+                                    {% endif %}
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                No visits scheduled yet.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

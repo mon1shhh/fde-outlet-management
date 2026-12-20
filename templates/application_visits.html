@@ -1,0 +1,118 @@
+<section class="content-card mt-4">
+
+    <h4>Application visit records</h4>
+
+    <div class="table-responsive">
+
+        <table class="table align-middle mt-3">
+
+            <thead>
+                <tr>
+                    <th>Outlet</th>
+                    <th>BDM</th>
+                    <th>Check-in</th>
+                    <th>Duration (min)</th>
+                    <th>Status</th>
+                    <th>Evidence</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for record in visit_records %}
+
+                <tr>
+
+                    <td>{{ record.outlet_name }}</td>
+                    <td>{{ record.bdm_name }}</td>
+                    <td>{{ record.checkin_at_display }}</td>
+
+                    <td>
+                        {{ record.duration_minutes
+                           if record.duration_minutes is not none
+                           else 'In progress' }}
+                    </td>
+
+                    <td>{{ record.status | replace('_', ' ') | title }}</td>
+
+                    <td>
+
+                        <details>
+
+                            <summary class="text-primary">
+                                Review visit
+                            </summary>
+
+                            <p class="small mt-3">
+
+                                Checkout: {{ record.checkout_at_display }}
+                                <br>
+                                Check-in evidence:
+                                {{ record.checkin_location_status }}
+                                <br>
+                                Checkout evidence:
+                                {{ record.checkout_location_status or 'Not recorded' }}
+                                <br>
+                                GPS accuracy:
+                                {{ record.checkin_accuracy
+                                   if record.checkin_accuracy is not none
+                                   else 'Not recorded' }}
+                                <br>
+                                Distance from outlet:
+                                {{ record.checkin_distance
+                                   if record.checkin_distance is not none
+                                   else 'Not recorded' }}
+
+                            </p>
+
+                            <strong>Notes</strong>
+                            <p>{{ record.notes or 'Not recorded' }}</p>
+
+                            <strong>Checklist</strong>
+
+                            <ul class="small">
+
+                                {% for item in record.checklist %}
+
+                                <li>{{ item.question }}: {{ item.response }}</li>
+
+                                {% endfor %}
+
+                            </ul>
+
+                            <strong>Follow-up</strong>
+
+                            {% for action in record.actions %}
+
+                            <p class="small">
+                                {{ action.action }}<br>
+                                Due: {{ action.due_date or 'Not specified' }}
+                            </p>
+
+                            {% else %}
+
+                            <p class="small">No action recorded.</p>
+
+                            {% endfor %}
+
+                        </details>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="6">No application visits recorded yet.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Outlet Intelligence | OutletOps</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+</head>
+
+<body class="workspace">
+
+    <aside class="sidebar">
+
+        <div class="sidebar-brand">OutletOps</div>
+        <div class="sidebar-caption">MANAGEMENT</div>
+
+        <nav>
+
+            <a href="{{ url_for('management_dashboard') }}" class="nav-link">
+                Executive overview
+            </a>
+
+            <a href="{{ url_for('outlet_intelligence') }}" class="nav-link active">
+                Outlet intelligence
+            </a>
+
+            <a href="{{ url_for('home') }}" class="nav-link">
+                BDM workspace
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <main class="workspace-main">
+
+        <div class="page-header">
+
+            <div>
+                <h1>Outlet intelligence</h1>
+
+                <p class="text-secondary">
+                    Business performance and territory overview
+                </p>
+            </div>
+
+            <span class="period-label">
+                Billing period: {{ latest_month }}
+            </span>
+
+        </div>
+
+        <section class="content-card mb-4">
+
+            <form method="GET" class="row g-3">
+
+                <div class="col-md-3">
+
+                    <label class="form-label">Search outlet</label>
+
+                    <input name="search"
+                           class="form-control"
+                           value="{{ search }}"
+                           placeholder="Name or outlet ID">
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label class="form-label">Territory</label>
+
+                    <select name="territory" class="form-select">
+
+                        <option value="all">All territories</option>
+
+                        {% for item in territory_options %}
+
+                        <option value="{{ item }}"
+                            {% if territory == item %}selected{% endif %}>
+
+                            {{ item }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label class="form-label">Business status</label>
+
+                    <select name="status" class="form-select">
+
+                        <option value="all">All statuses</option>
+
+                        {% for value, label in [
+                            ('Active', 'Active'),
+                            ('Zero billing', 'Zero billing'),
+                            ('No billing record', 'No billing record'),
+                            ('declining', 'Declining billing'),
+                            ('attention', 'Needs attention')
+                        ] %}
+
+                        <option value="{{ value }}"
+                            {% if status == value %}selected{% endif %}>
+
+                            {{ label }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label class="form-label">Sort by</label>
+
+                    <select name="sort" class="form-select">
+
+                        {% for value, label in [
+                            ('name', 'Outlet name'),
+                            ('billing', 'Highest billing'),
+                            ('decline', 'Largest billing decline'),
+                            ('last-visit', 'Recently visited')
+                        ] %}
+
+                        <option value="{{ value }}"
+                            {% if sort == value %}selected{% endif %}>
+
+                            {{ label }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-12">
+
+                    <button class="btn btn-primary" type="submit">
+                        Apply filters
+                    </button>
+
+                    <a href="{{ url_for('outlet_intelligence') }}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <section class="content-card mb-4">
+
+            <h4>Territory overview</h4>
+
+            <p class="text-secondary small">
+                {{ map_points | length }} of {{ result_count }}
+                matching outlets have valid coordinates.
+            </p>
+
+            {% if map_points %}
+
+                <div id="territoryMap"
+                     style="height: 420px; border-radius: 10px;">
+                </div>
+
+                <div class="d-flex gap-4 flex-wrap mt-3 small">
+
+                    <span class="text-success">Active</span>
+                    <span class="text-secondary">Zero billing</span>
+                    <span class="text-warning">No billing record</span>
+
+                </div>
+
+            {% else %}
+
+                <p>No valid geographical coordinates for these results.</p>
+
+            {% endif %}
+
+        </section>
+
+        <section class="content-card">
+
+            <h4>{{ result_count }} outlets found</h4>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mt-3">
+
+                    <thead>
+                        <tr>
+                            <th>Outlet</th>
+                            <th>Territory</th>
+                            <th>Assigned BDM</th>
+                            <th>Latest billing</th>
+                            <th>Trend</th>
+                            <th>Last visit</th>
+                            <th>Status</th>
+                            <th>Attention</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for outlet in outlets %}
+
+                        <tr>
+
+                            <td>
+                                <strong>{{ outlet['Outlet Name'] }}</strong>
+                                <div class="small text-secondary">
+                                    {{ outlet['Outlet Code'] }}
+                                </div>
+                            </td>
+
+                            <td>{{ outlet['Territory'] }}</td>
+                            <td>{{ outlet['Name'] }}</td>
+                            <td>{{ outlet['Billing Display'] }}</td>
+                            <td>{{ outlet['Billing Trend'] }}</td>
+                            <td>{{ outlet['Last Visit Display'] }}</td>
+                            <td>{{ outlet['Billing Status'] }}</td>
+
+                            <td>
+
+                                {% if outlet['Attention'] %}
+
+                                    <span class="badge text-bg-warning">
+                                        Review
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge text-bg-success">
+                                        No flag
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="8" class="text-center py-4">
+                                No matching outlets.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+
+        const points = {{ map_points | tojson }};
+
+        if (points.length > 0) {
+
+            const map = L.map(
+                "territoryMap",
+                { preferCanvas: true }
+            );
+
+            L.tileLayer(
+                "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                }
+            ).addTo(map);
+
+            const bounds = [];
+
+            points.forEach(function(point) {
+
+                let color = "#f59e0b";
+
+                if (point.status === "Active") {
+                    color = "#16a34a";
+                }
+
+                else if (point.status === "Zero billing") {
+                    color = "#64748b";
+                }
+
+                const marker = L.circleMarker(
+                    [point.lat, point.lon],
+                    {
+                        radius: 6,
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.8
+                    }
+                ).addTo(map);
+
+                const popup = document.createElement("div");
+
+                const heading = document.createElement("strong");
+                heading.textContent = point.name;
+
+                const description = document.createElement("p");
+                description.textContent =
+                    point.code + " | " +
+                    point.territory + " | " +
+                    point.status;
+
+                popup.appendChild(heading);
+                popup.appendChild(description);
+
+                marker.bindPopup(popup);
+
+                bounds.push([point.lat, point.lon]);
+
+            });
+
+            map.fitBounds(bounds, {
+                padding: [30, 30],
+                maxZoom: 14
+            });
+
+        }
+
+    </script>
+
+</body>
+</html>
